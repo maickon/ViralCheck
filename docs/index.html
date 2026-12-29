@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ViralCheck: descubra por que canais pequenos viralizam no YouTube</title>
+<meta name="description" content="Extensão grátis para o Chrome que encontra canais pequenos com vídeos gigantes no YouTube e explica, em português simples, o que eles têm em comum.">
+<meta property="og:title" content="ViralCheck">
+<meta property="og:description" content="Encontre canais pequenos com vídeos gigantes e descubra o que eles têm em comum.">
+<meta property="og:image" content="https://maickon.github.io/ViralCheck/img/capa.webp">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Ir para o conteúdo</a>
+<header class="top">
+  <a class="brand" href="#inicio"><img src="img/icone.png" alt="" width="28" height="28">ViralCheck</a>
+  <nav aria-label="Seções">
+    <a href="#instalar">Instalar</a><a href="#chave">Chave grátis</a><a href="#telas">Entenda as telas</a><a href="#aplicar">Aplique no seu canal</a><a href="#prompts">Prompts de ajuda</a><a href="#duvidas">Dúvidas</a>
+  </nav>
+</header>
+
+<main id="conteudo">
+<section class="hero" id="inicio">
+  <div>
+    <h1>Descubra por que canais pequenos explodem no YouTube</h1>
+    <p class="big">O ViralCheck é uma extensão grátis para o Chrome. Ela acha canais novos e pequenos com vídeos gigantes e explica, em português simples, o que esses vídeos têm em comum.</p>
+    <p class="actions"><a class="btn primary" href="https://github.com/maickon/ViralCheck/archive/refs/heads/master.zip">Baixar o ViralCheck</a><a class="btn" href="#instalar">Ver como instalar</a></p>
+    <p class="small muted">Para Chrome no computador. O código é público: <a href="https://github.com/maickon/ViralCheck">veja no GitHub</a>.</p>
+  </div>
+  <figure class="scale">
+    <figcaption>Um canal com 750 inscritos fez um vídeo com 132 mil views</figcaption>
+    <p><span class="x">176×</span> o tamanho do canal</p>
+    <div class="track" aria-hidden="true"><i></i></div>
+    <p class="ends"><span>750 inscritos</span><strong>132 mil views</strong></p>
+    <p class="small muted">A faixa inteira são as views. O risco escuro no começo são os inscritos. É esse tipo de canal que o ViralCheck procura.</p>
+  </figure>
+</section>
+
+<figure class="print wide"><img src="img/capa.webp" width="1920" height="1080" alt="Tela inicial do ViralCheck com uma lista compacta de canais e quantas vezes cada vídeo passou do número de inscritos">
+  <figcaption>Tela inicial. Todos os prints desta página usam canais e números fictícios.</figcaption></figure>
+
+<section>
+  <h2>Para que serve</h2>
+  <div class="text">
+    <p>Quando um canal enorme faz 1 milhão de views, você aprende pouco: o público já estava lá. Quando um canal com 750 inscritos faz 132 mil, foi <strong>o vídeo</strong> que funcionou. Estudar esses casos é uma forma de aprender o que dá para repetir mesmo começando do zero.</p>
+  </div>
+  <ol class="flow">
+    <li><h3>Ele procura</h3><p>Busca canais pequenos e recentes em vários temas e guarda os que têm vídeos muito acima do tamanho deles.</p></li>
+    <li><h3>Ele compara</h3><p>Coloca os vídeos que explodiram ao lado dos vídeos comuns <em>dos mesmos canais</em>, para ver o que mudou.</p></li>
+    <li><h3>Ele explica</h3><p>Escreve dicas como "faça um Short de 21 a 34 segundos" e mostra os números por trás de cada uma.</p></li>
+  </ol>
+</section>
+
+<section id="instalar">
+  <h2>Como instalar</h2>
+  <p class="text">Leva uns 2 minutos. O ViralCheck ainda não está na loja do Chrome, por isso a instalação é manual.</p>
+  <ol class="steps">
+    <li><h3>Baixe e extraia</h3><p><a href="https://github.com/maickon/ViralCheck/archive/refs/heads/master.zip">Baixe o arquivo ZIP</a>. Clique nele com o botão direito e escolha <b>Extrair tudo</b>. Guarde a pasta em um lugar fixo, como Documentos: se ela for apagada, o plugin para de funcionar.</p></li>
+    <li><h3>Abra a página de extensões</h3><p>Copie este endereço, cole na barra do Chrome e aperte Enter:</p><div class="copyline"><code>chrome://extensions</code><button type="button" data-copy="chrome://extensions">Copiar</button></div></li>
+    <li><h3>Ligue o modo do desenvolvedor</h3><p>É uma chavinha no canto de cima, à direita. Ela só libera a instalação de extensões que estão no seu computador.</p></li>
+    <li><h3>Carregue a pasta</h3><p>Clique em <b>Carregar sem compactação</b> e escolha a pasta extraída, chamada <b>ViralCheck-master</b>.</p>
+      <p class="note">Apareceu "O arquivo de manifesto está faltando"? Você escolheu a pasta de fora. Entre nela e selecione a pasta que tem o arquivo <code>manifest.json</code> dentro.</p></li>
+    <li><h3>Pronto</h3><p>A tela <b>Ajustes</b> abre sozinha. Para voltar ao plugin depois, clique no ícone dele na barra do Chrome (se não aparecer, clique na peça de quebra-cabeça).</p></li>
+  </ol>
+</section>
+
+<section id="chave">
+  <h2>Como criar a chave grátis do YouTube</h2>
+  <div class="text">
+    <p>O ViralCheck pega os dados direto do YouTube. Para isso, o Google pede uma <strong>chave de API</strong>: um código que funciona como um crachá e diz quem está fazendo a consulta. Você cria uma vez, de graça e sem cartão.</p>
+  </div>
+  <div class="split">
+    <ol class="steps">
+      <li><h3>Crie um projeto</h3><p>Abra <a href="https://console.cloud.google.com/projectcreate">esta página do Google Cloud</a>, entre com sua conta Google e aceite os termos, se aparecerem. Dê qualquer nome, como <i>ViralCheck</i>, e clique em <b>Criar</b>.</p></li>
+      <li><h3>Ative o acesso ao YouTube</h3><p>Abra <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com">a página da YouTube Data API v3</a>. Confira no topo se o seu projeto está selecionado e clique em <b>Ativar</b>. Faça isso antes de criar a chave.</p></li>
+      <li><h3>Crie a chave</h3><p>Abra <a href="https://console.cloud.google.com/apis/credentials">Credenciais</a>. Clique em <b>Criar credenciais</b> e depois em <b>Chave de API</b>. O Google pede para restringir a chave: em <b>restrições de API</b>, escolha <b>YouTube Data API v3</b>.</p><p>Deixe desmarcada a opção sobre <i>conta de serviço</i> e não mexa em <i>restrições de aplicativo</i>. Clique em <b>Criar</b> e copie o código que aparece.</p></li>
+      <li><h3>Cole no ViralCheck</h3><p>Em <b>Ajustes</b>, cole a chave e clique em <b>Salvar e testar</b>. Se aparecer "Chave funcionando", pode buscar.</p></li>
+    </ol>
+    <figure class="print"><img src="img/ajustes.webp" width="960" height="675" loading="lazy" alt="Tela Ajustes com o campo para colar a chave do YouTube e o botão Salvar e testar"><figcaption>É aqui que a chave entra.</figcaption></figure>
+  </div>
+  <p class="note strong">Trate a chave como uma senha. Não mostre em vídeos, não envie para outras pessoas e <b>nunca cole em uma IA</b>. Se vazar, apague a chave na página Credenciais e crie outra.</p>
+
+  <h3>Se aparecer um erro</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Mensagem</th><th>O que fazer</th></tr></thead>
+    <tbody>
+      <tr><td>A chave não é válida</td><td>Copie de novo, inteira e sem espaços.</td></tr>
+      <tr><td>A API não está ativada no projeto</td><td>Refaça o passo 2 no mesmo projeto da chave e espere alguns minutos.</td></tr>
+      <tr><td>A chave tem uma restrição que bloqueia a extensão</td><td>Edite a chave em Credenciais. Em restrições de aplicativo, deixe <b>Nenhuma</b>. Em restrições de API, confira se está a YouTube Data API v3.</td></tr>
+      <tr><td>A cota grátis de hoje acabou</td><td>Espere até a madrugada. O limite grátis volta todo dia.</td></tr>
+    </tbody></table></div>
+  <p class="text">O limite grátis é de 100 buscas e 10 mil consultas por dia. Uma busca de tamanho Normal usa até 15 das 100 buscas, então dá para fazer umas 6 por dia. O uso aparece no canto de cima do plugin.</p>
+</section>
+
+<section id="telas">
+  <h2>Entenda cada tela</h2>
+  <p class="text">Os números azuis nos prints correspondem às explicações logo abaixo.</p>
+
+  <article>
+    <h3 class="screen">Início: quem está explodindo agora</h3>
+    <figure class="print"><img src="img/inicio.webp" width="1920" height="1080" loading="lazy" alt="Tela Início com seis pontos numerados"></figure>
+    <ol class="keys">
+      <li><b>Filtros.</b> Escolha categoria, período, Shorts ou vídeos longos e a ordem da lista.</li>
+      <li><b>Padrão mais forte.</b> O que mais chama atenção nos seus dados neste momento.</li>
+      <li><b>O número verde.</b> Quantas vezes as views passaram dos inscritos. 454× quer dizer 454 views para cada inscrito.</li>
+      <li><b>Título.</b> Clique nele para ver a análise do canal. Clique na imagem para assistir.</li>
+      <li><b>Canal.</b> Nome, inscritos e quantos outros virais ele tem. "+2 virais" é um ótimo sinal: o canal repetiu o feito.</li>
+      <li><b>Buscar em todos os temas.</b> Percorre temas variados. Clique de novo para cobrir outros.</li>
+    </ol>
+    <p class="use"><b>Como usar:</b> comece pelos canais com mais de um viral. Quem acertou uma vez pode ter tido sorte; quem acertou três provavelmente achou um formato.</p>
+  </article>
+
+  <article>
+    <h3 class="screen">Guia: o que os virais têm em comum</h3>
+    <figure class="print"><img src="img/guia.webp" width="1920" height="1410" loading="lazy" alt="Tela Guia com resumo, nível de confiança e os capítulos de formato e título"></figure>
+    <ol class="keys">
+      <li><b>Resumo.</b> A conclusão em poucas frases. Se tiver pouco tempo, leia só isto.</li>
+      <li><b>Confiança.</b> Diz se já há canais suficientes. Com "baixa", faça mais buscas antes de decidir algo.</li>
+      <li><b>A dica.</b> O que fazer, em uma frase, para cada parte do vídeo.</li>
+      <li><b>O padrão e as barras.</b> A barra verde são os virais; a cinza, os vídeos comuns dos mesmos canais. Quanto maior a distância entre elas, mais importante.</li>
+      <li><b>A etiqueta.</b> Resume como ler aquele padrão. Veja a tabela a seguir.</li>
+    </ol>
+    <div class="scroll"><table>
+      <thead><tr><th>Etiqueta</th><th>O que significa</th><th>O que fazer</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag on">Diferencial</span></td><td>Aparece bem mais nos virais, e é difícil que seja coincidência.</td><td>Teste primeiro.</td></tr>
+        <tr><td><b>Pista</b></td><td>Parece fazer diferença, mas ainda pode ser coincidência.</td><td>Teste depois, sem apostar tudo.</td></tr>
+        <tr><td><b>Comum</b></td><td>Virais e vídeos comuns fazem quase igual.</td><td>Faça, porque é o básico. Só não espere que isso viralize sozinho.</td></tr>
+        <tr><td><b class="danger">Evite</b></td><td>Aparece mais nos vídeos que não decolaram.</td><td>Veja se você faz muito isso.</td></tr>
+      </tbody></table></div>
+  </article>
+
+  <article>
+    <h3 class="screen">Guia por dentro: abrindo um padrão</h3>
+    <figure class="print"><img src="img/capitulos.webp" loading="lazy" alt="Capítulos Título, Palavras e Miniatura, com o padrão Hashtag no título aberto"></figure>
+    <div class="text">
+      <p>Clique em qualquer linha para abrir a explicação e exemplos. No print, a linha <b>Hashtag no título, 70% × 31%</b> se lê assim: "de cada 10 virais, 7 têm hashtag no título; de cada 10 vídeos comuns dos mesmos canais, só 3 têm".</p>
+      <p>"O padrão se mantém em 6 de 6 categorias" quer dizer que isso acontece em assuntos bem diferentes, não só em um nicho. Nas <b>palavras</b>, o número ao lado é a quantidade de canais que usaram aquele termo.</p>
+    </div>
+  </article>
+
+  <article>
+    <h3 class="screen">Canal: por que este aqui deu certo</h3>
+    <figure class="print"><img src="img/canal.webp" loading="lazy" alt="Análise do canal fictício Mapa Esquecido com explicação, modelo de título e gráfico de vídeos"></figure>
+    <ol class="keys">
+      <li><b>Ficha do canal.</b> "Mediana de views" é o resultado típico: metade dos vídeos fica acima dela e metade abaixo.</li>
+      <li><b>Por que viralizou.</b> Explicação escrita por uma IA grátis. Só aparece depois que você pede, como mostro abaixo.</li>
+      <li><b>Modelo de título.</b> A estrutura para adaptar ao seu assunto. Troque o que está entre colchetes.</li>
+      <li><b>O que os dados mostram.</b> Fatos calculados pelo plugin, sem IA.</li>
+      <li><b>Gráfico.</b> Cada barra é um vídeo, do mais antigo ao mais novo; as verdes viralizaram. A linha tracejada marca o número de inscritos.</li>
+    </ol>
+    <p class="use"><b>Para pedir a explicação da IA:</b> clique em <b>Copiar prompt</b>, cole no ChatGPT, Gemini, Claude ou DeepSeek, copie a resposta inteira e cole de volta no ViralCheck. A resposta vem em um formato cheio de chaves e aspas. É normal: o plugin transforma em texto.</p>
+  </article>
+
+  <article>
+    <h3 class="screen">Descobrir: busque no seu assunto</h3>
+    <figure class="print"><img src="img/descobrir.webp" width="1920" height="1080" loading="lazy" alt="Tela Descobrir com temas, filtros e o primeiro resultado"></figure>
+    <ol class="keys">
+      <li><b>Temas.</b> Escreva os seus, separados por vírgula, ou clique nas sugestões.</li>
+      <li><b>Tamanho do canal.</b> Só entram canais com até este número de inscritos.</li>
+      <li><b>Views ÷ inscritos.</b> Com 20, um canal de 1.000 inscritos precisa de pelo menos 20 mil views. O filtro de views mínimas também vale.</li>
+      <li><b>Tamanho da busca.</b> Buscas maiores acham mais canais e gastam mais do limite diário.</li>
+      <li><b>Analisar.</b> Abre a tela do canal.</li>
+    </ol>
+    <p class="use"><b>Achou pouco?</b> Diminua as views mínimas para 10.000, aumente a idade do canal para 1 ano ou use temas mais amplos.</p>
+  </article>
+
+  <article class="radar">
+    <div class="text"><h3 class="screen">Radar: achados enquanto você navega</h3>
+      <p>Com o radar ligado, o ViralCheck confere os vídeos que aparecem no YouTube e põe um selo verde nos que passam nos seus filtros. Clique no selo para analisar o canal. O radar não gasta as 100 buscas do dia, e você pode desligá-lo quando quiser.</p></div>
+    <figure><div class="badge"><img src="img/selo.webp" width="640" height="360" loading="lazy" alt=""><span>176× · 750 inscritos</span></div><figcaption>Ilustração do selo sobre uma miniatura.</figcaption></figure>
+  </article>
+</section>
+
+<section id="aplicar">
+  <h2>Como aplicar no seu canal</h2>
+  <p class="text">Os dados mostram o caminho, mas quem faz o vídeo é você. Este roteiro transforma números em gravação.</p>
+  <ol class="steps">
+    <li><h3>Junte uma boa amostra</h3><p>Em <b>Descobrir</b>, busque de 3 a 5 temas próximos do seu. Repita em outro dia até a confiança do Guia ficar "média" ou "boa".</p></li>
+    <li><h3>Filtre o seu formato</h3><p>No Guia, escolha <b>Só Shorts</b> ou <b>Só longos</b>. O que funciona em um costuma ser diferente no outro.</p></li>
+    <li><h3>Anote três diferenciais e um "evite"</h3><p>Não tente aplicar tudo. Três mudanças bem feitas já mudam um vídeo.</p></li>
+    <li><h3>Assista a cinco exemplos</h3><p>Repare no que o plugin não vê: o que acontece nos primeiros 5 segundos, qual pergunta prende você e em que momento a resposta chega.</p></li>
+    <li><h3>Reescreva uma ideia sua</h3><p>Use a estrutura, nunca o conteúdo dos outros. Copiar vídeo pode render punição por direitos autorais.</p>
+      <div class="ba"><div><span class="small muted">Antes</span><p>Visita ao museu</p></div><div><span class="small muted">Depois</span><p>Você sabia? Este museu guarda o relógio MAIS ANTIGO da cidade #curiosidades</p></div></div>
+      <p class="small muted">O que mudou: abre com uma pergunta, aponta algo específico, mostra um extremo e usa uma hashtag. E o vídeo entrega o que o título promete.</p></li>
+    <li><h3>Publique alguns vídeos antes de julgar</h3><p>O capítulo <b>Ritmo do canal</b> mostra em qual vídeo costuma vir o primeiro viral. Teste uma mudança por vez, para saber o que funcionou.</p></li>
+  </ol>
+  <h3>Como ler os seus resultados</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>O que aconteceu</th><th>O que isso sugere</th><th>Próximo passo</th></tr></thead>
+    <tbody>
+      <tr><td>O vídeo passou muito do seu normal</td><td>O assunto ou o formato encontrou público.</td><td>Faça mais dois parecidos, com assuntos diferentes.</td></tr>
+      <tr><td>Muita gente viu a capa e pouca clicou</td><td>Título e miniatura não despertaram curiosidade.</td><td>Troque título e miniatura e mantenha o assunto.</td></tr>
+      <tr><td>Clicaram, mas saíram logo</td><td>O começo demorou ou não cumpriu a promessa.</td><td>Comece pelo momento mais forte.</td></tr>
+      <tr><td>Nada mudou depois de vários vídeos</td><td>Talvez o assunto interesse a pouca gente.</td><td>Volte ao Início e procure um tema vizinho.</td></tr>
+    </tbody></table></div>
+  <p class="text">Cliques e tempo assistido do <em>seu</em> canal ficam no <a href="https://studio.youtube.com">YouTube Studio</a>, na aba Análises.</p>
+</section>
+
+<section id="prompts">
+  <h2>Travou? Peça ajuda a uma IA</h2>
+  <p class="text">Copie um destes textos, cole no <a href="https://chatgpt.com/">ChatGPT</a>, <a href="https://gemini.google.com/app">Gemini</a> ou <a href="https://claude.ai/new">Claude</a>, todos com versão grátis, e complete o que estiver entre colchetes. Você também pode anexar um print da tela, desde que a chave não apareça.</p>
+  <div id="lista-prompts" class="prompts">
+    <article><h3>Não consigo instalar</h3><pre>Quero instalar no Google Chrome uma extensão chamada ViralCheck, que baixei em ZIP do GitHub (https://github.com/maickon/ViralCheck). Ela não está na Chrome Web Store, então preciso usar "Carregar sem compactação" em chrome://extensions, escolhendo a pasta que contém o arquivo manifest.json.
+
+Sou leigo em computador. Me guie um passo por vez, em português simples, e espere eu dizer "feito" antes de passar para o próximo.
+
+Meu sistema é: [Windows, Mac ou Linux]
+Onde eu parei: [descreva o que aparece na tela]</pre></article>
+    <article><h3>Não consigo criar a chave do YouTube</h3><pre>Preciso criar uma chave de API gratuita da "YouTube Data API v3" no Google Cloud para usar em uma extensão de navegador chamada ViralCheck. Nunca mexi no Google Cloud.
+
+Me guie um passo por vez, em português simples, e espere eu dizer "feito" antes de continuar. O caminho é:
+1. Criar um projeto.
+2. Ativar a YouTube Data API v3 nesse projeto.
+3. Em Credenciais, criar uma chave de API com restrição de API para a YouTube Data API v3, sem conta de serviço e sem restrição de aplicativo.
+4. Copiar a chave para a extensão.
+
+Explique o que significa cada palavra difícil. Se a tela for diferente do que você espera, peça para eu descrever o que vejo. Não peça a minha chave: ela é secreta.
+
+Onde eu parei: [descreva o que aparece na tela]</pre></article>
+    <article><h3>Apareceu um erro</h3><pre>Uso a extensão ViralCheck no Chrome. Ela consulta a YouTube Data API v3 com a minha chave gratuita do Google Cloud. Apareceu esta mensagem de erro:
+
+[cole a mensagem]
+
+Eu estava fazendo isto: [descreva]
+
+Explique em português simples o que a mensagem quer dizer, liste as causas da mais provável para a menos provável e diga como resolver cada uma, passo a passo. Não peça a minha chave: ela é secreta.</pre></article>
+    <article><h3>Não entendi o resultado do Guia</h3><pre>Uso o ViralCheck, uma ferramenta que compara vídeos virais de canais pequenos do YouTube com os vídeos comuns dos mesmos canais.
+
+Como ler: "Hashtag no título 70% × 31% Diferencial" quer dizer que 70% dos virais têm hashtag no título, contra 31% dos vídeos comuns. "Diferencial" separa os virais do resto, "Pista" ainda pode ser coincidência, "Comum" é o que quase todos fazem e "Evite" aparece mais nos vídeos que não decolaram.
+
+Este é o meu resultado:
+[cole o texto do Guia]
+
+Explique como se eu nunca tivesse visto estatística. Diga quais 3 pontos importam mais, por quê, e o que ainda não dá para concluir. São padrões associados aos virais, não prova de causa: não prometa resultado.</pre></article>
+    <article><h3>Quero aplicar no meu canal</h3><pre>Meu canal no YouTube é sobre: [assunto]
+Meu público é: [quem assiste]
+Eu gravo com: [celular, câmera, só narração...]
+Tempo que tenho por semana: [horas]
+
+Uma ferramenta que analisa vídeos virais de canais pequenos encontrou estes padrões:
+[cole o Resumo e as dicas do Guia do ViralCheck]
+
+Estes são os títulos dos meus últimos vídeos:
+[cole de 5 a 10 títulos]
+
+Com base nisso:
+1. Diga quais padrões combinam com o meu canal e quais devo ignorar.
+2. Reescreva 5 dos meus títulos e explique cada mudança.
+3. Sugira 5 vídeos novos com título, ideia de miniatura e a primeira frase.
+4. Monte um plano de 4 semanas testando uma mudança por vez.
+
+Não invente dados sobre o meu canal. Se faltar informação, pergunte antes.</pre></article>
+  </div>
+</section>
+
+<section id="duvidas">
+  <h2>Dúvidas comuns</h2>
+  <div class="faq">
+    <details><summary>É grátis mesmo?</summary><p>Sim. O plugin é grátis e a chave do YouTube tem um limite diário gratuito. Quando o limite acaba, o plugin para de buscar até o dia seguinte.</p></details>
+    <details><summary>Meus dados vão para algum lugar?</summary><p>O ViralCheck não tem servidor. Os canais encontrados e a sua chave ficam guardados no seu navegador. O plugin conversa com o YouTube e o Google para buscar os dados. Uma IA só recebe algo se você colar o prompt nela ou cadastrar uma chave do Gemini.</p></details>
+    <details><summary>Ele garante que meu vídeo vai viralizar?</summary><p>Não, e desconfie de quem garantir. Ele mostra o que costuma acompanhar os virais. Isso ajuda a escolher o que testar, mas assunto, qualidade e um pouco de sorte continuam contando.</p></details>
+    <details><summary>O que ele considera um vídeo viral?</summary><p>Na análise, é um vídeo com pelo menos 10 mil views que também fez 10 vezes o número de inscritos ou 5 vezes o resultado típico do canal. Vídeos com menos de 2 dias não contam como "comuns", porque ainda não tiveram tempo.</p></details>
+    <details><summary>O que ele não consegue ver?</summary><p>O YouTube não divulga, de canais dos outros, quanto tempo as pessoas assistiram, quantas clicaram na miniatura nem de onde vieram. O plugin também não assiste ao vídeo. E separa Shorts pela duração, então um vídeo comum de até 3 minutos pode ser contado como Short.</p></details>
+    <details><summary>Funciona no celular ou em outro navegador?</summary><p>No celular, não. Edge, Brave e Opera usam a mesma base do Chrome e devem aceitar a extensão, mas ela só foi testada no Chrome.</p></details>
+    <details><summary>Como atualizo para uma versão nova?</summary><p>Em Ajustes, exporte um backup por segurança. Baixe o ZIP de novo, substitua os arquivos dentro da mesma pasta e clique no ícone de recarregar (⟳) do ViralCheck em <code>chrome://extensions</code>. Mantendo a mesma pasta, seus dados continuam lá.</p></details>
+  </div>
+</section>
+
+<section class="end">
+  <h2>Comece com uma busca</h2>
+  <p>Instale, crie a chave e clique em <b>Buscar em todos os temas</b>. Em poucos minutos você terá os primeiros canais para estudar.</p>
+  <p class="actions"><a class="btn primary" href="https://github.com/maickon/ViralCheck/archive/refs/heads/master.zip">Baixar o ViralCheck</a></p>
+</section>
+</main>
+<footer><p>ViralCheck é um projeto independente, sem ligação com o YouTube ou o Google. <a href="https://github.com/maickon/ViralCheck">Código no GitHub</a> · <a href="https://github.com/maickon/ViralCheck/issues">Relatar um problema</a></p></footer>
+<div id="aviso" role="status" aria-live="polite"></div>
+<script>
+const aviso = document.getElementById('aviso');
+let espera;
+async function copiar(texto, botao) {
+  let ok = true;
+  try { await navigator.clipboard.writeText(texto); } catch {
+    const t = document.createElement('textarea');
+    t.value = texto; document.body.append(t); t.select();
+    ok = document.execCommand('copy'); t.remove(); botao.focus();
+  }
+  aviso.textContent = ok ? 'Copiado.' : 'Não deu para copiar. Selecione o texto e use Ctrl+C.';
+  clearTimeout(espera); espera = setTimeout(() => { aviso.textContent = ''; }, 3000);
+}
+document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copiar(b.dataset.copy, b)));
+document.querySelectorAll('#lista-prompts article').forEach((a) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = 'Copiar prompt';
+  b.setAttribute('aria-label', 'Copiar prompt: ' + a.querySelector('h3').textContent);
+  b.addEventListener('click', () => copiar(a.querySelector('pre').textContent, b));
+  a.querySelector('h3').after(b);
+});
+</script>
+</body>
+</html>
