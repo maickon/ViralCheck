@@ -4,6 +4,7 @@ const STORES = {
   channels: { keyPath: 'id' },
   videos: { keyPath: 'id', indexes: ['channelId'] },
   finds: { keyPath: 'channelId' },
+  controls: { keyPath: 'channelId' }, // canais que ainda não viralizaram, para comparar
   analyses: { keyPath: 'channelId' },
   reports: { keyPath: 'id' },
   kv: { keyPath: 'key' },
@@ -36,14 +37,18 @@ export const DEFAULT_SETTINGS = {
 let opening;
 function open() {
   opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(NAME, 1);
+    const req = indexedDB.open(NAME, 2);
     req.onupgradeneeded = () => {
       for (const [name, def] of Object.entries(STORES)) {
+        if (req.result.objectStoreNames.contains(name)) continue;
         const store = req.result.createObjectStore(name, { keyPath: def.keyPath });
         for (const idx of def.indexes ?? []) store.createIndex(idx, idx);
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      req.result.onversionchange = () => { req.result.close(); opening = undefined; };
+      resolve(req.result);
+    };
     req.onerror = () => { opening = undefined; reject(req.error); };
   });
   return opening;
@@ -86,6 +91,8 @@ export const putMany = (store, rows) => rows.length
 
 export const put = (store, row) => putMany(store, [row]);
 
+export const remove = (store, key) => tx(store, 'readwrite', (t) => { t.objectStore(store).delete(key); });
+
 /** Lê, altera e grava na mesma transação: o painel e o radar podem escrever ao mesmo tempo. */
 export const update = (store, key, change) => tx(store, 'readwrite', (t, done) => {
   const s = t.objectStore(store);
@@ -106,7 +113,8 @@ export const saveSettings = (patch) =>
 
 /** Remove o cache com mais de 30 dias que não pertence a nenhum achado ativo. */
 export async function purge(now = Date.now()) {
-  const keep = new Set((await all('finds')).filter((f) => f.status !== 'dismissed').map((f) => f.channelId));
+  const keep = new Set((await all('finds')).filter((f) => f.status !== 'dismissed')
+    .concat(await all('controls')).map((f) => f.channelId));
   await tx(['channels', 'videos'], 'readwrite', (t) => {
     for (const [store, owner] of [['channels', 'id'], ['videos', 'channelId']]) {
       t.objectStore(store).openCursor().onsuccess = (e) => {
@@ -119,7 +127,7 @@ export async function purge(now = Date.now()) {
   });
 }
 
-const BACKUP = ['channels', 'videos', 'finds', 'analyses', 'reports'];
+const BACKUP = ['channels', 'videos', 'finds', 'controls', 'analyses', 'reports'];
 
 export async function exportAll() {
   const data = {};

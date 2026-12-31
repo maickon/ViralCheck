@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as m from '../src/metrics.js';
 import * as p from '../src/prompts.js';
 import { buildGuide } from '../src/guide.js';
-import { buildArms, generalTopics, NICHES, pickArm } from '../src/engine.js';
+import { buildArms, controlSearch, generalTopics, NICHES, pickArm } from '../src/engine.js';
 
 const NOW = Date.UTC(2026, 11, 28);
 const DAY = 86400000;
@@ -130,7 +130,10 @@ test('guia: separa diferencial, comum e coincidência', () => {
   assert.equal(row('exclamacao').verdict, 'comum');
   assert.notEqual(row('maiusculas').verdict, 'diferencial');
   assert.equal(row('hashtag').spread, 2);
-  assert.match(g.chapters[0].lead, /^Faça um Short de 2\ds a 2\ds\.$/);
+  assert.equal(g.tested, false);
+  assert.equal(g.chapters[0].lead, 'Mire em 16 a 30 segundos.');
+  assert.match(g.format, /^um Short de 2\ds a 2\ds$/);
+  assert.ok(g.chapters.every((c) => c.rows.every((r) => ['diferencial', 'evite'].includes(r.verdict))), 'só padrões evidentes');
   assert.ok(g.summary.some((t) => t.includes('hashtag no título (80% contra 0%)')), g.summary.join('\n'));
   assert.deepEqual(buildGuide(sampleGuide(40)).summary, g.summary, 'mesma resposta para os mesmos dados');
 });
@@ -156,10 +159,82 @@ test('guia: ruído puro não vira diferencial e amostra pequena não quebra', ()
   assert.equal(buildGuide(noise, { format: 'short', category: '99' }).channels, 0);
 });
 
-test('guia é leve: 300 canais em menos de 2 segundos', () => {
+/** Canais que não viralizaram: `title(i, k)` define o que eles fazem. */
+const failedSample = (n, title, topic = 'terror', o = {}) => Array.from({ length: n }, (_, i) => {
+  const c = ch({ id: 'UF' + i, videoCount: 6, views: 2000 });
+  const vs = Array.from({ length: 6 }, (_, k) => vid(`f${i}_${k}`, 100 + k, { duration: 40, title: title(i, k), ...o }));
+  return { channel: c, analysis: m.analyzeChannel(c, vs, NOW), topic };
+});
+
+test('guia: o que quem falhou também faz deixa de ser segredo', () => {
+  const row = (g, id) => g.rows.find((r) => r.id === id);
+  const same = buildGuide(sampleGuide(40), { format: 'short', controls: failedSample(30, (i, k) => `Um passeio!${(i + k) % 5 ? ' #medo' : ''}`) });
+  assert.ok(same.tested);
+  assert.equal(row(same, 'hashtag').verdict, 'falso');
+  assert.ok(same.summary.some((t) => t.startsWith('Parecia segredo, mas não é: hashtag no título')), same.summary.join('\n'));
+  assert.equal(row(same, 's30').verdict, 'diferencial');
+  assert.ok(same.words.some((w) => w.term === 'gelado'));
+
+  const differs = buildGuide(sampleGuide(40), { format: 'short', controls: failedSample(30, () => 'Um passeio') });
+  assert.equal(row(differs, 'hashtag').verdict, 'diferencial');
+  assert.ok(row(differs, 'hashtag').double);
+  assert.equal(row(differs, 'exclamacao').verdict, 'diferencial', 'hábito do canal inteiro só aparece contra quem falhou');
+
+  const few = buildGuide(sampleGuide(40), { format: 'short', controls: failedSample(6, () => 'Um passeio') });
+  assert.equal(few.tested, false);
+  assert.equal(few.confidence[0], 'parcial');
+});
+
+test('guia: mania de um tema não passa por segredo', () => {
+  // Todo o tema "a" usa pergunta e todo o tema "b" não usa; só a quantidade de canais por tema muda.
+  const win = (n, topic, title) => sampleGuide(n, topic).map((e) => ({ ...e, analysis: { ...e.analysis, viral: e.analysis.viral.map((v) => ({ ...v, title })), normal: e.analysis.normal.map((v) => ({ ...v, title })) } }));
+  const g = buildGuide([...win(30, 'a', 'Será?'), ...win(10, 'b', 'Foi assim')], { format: 'short', controls: [...failedSample(10, () => 'Será?', 'a'), ...failedSample(30, () => 'Foi assim', 'b')] });
+  assert.notEqual(g.rows.find((r) => r.id === 'pergunta').verdict, 'diferencial');
+});
+
+test('guia: Shorts e longos não se misturam', () => {
+  const mix = [...sampleGuide(20), ...sampleGuide(20).map((e, i) => { const vs = e.analysis.rows.map((v) => ({ ...v, id: 'L' + v.id, duration: 700 })); return { ...e, channel: ch({ id: 'UL' + i }), analysis: m.analyzeChannel(ch({ id: 'UL' + i }), vs, NOW) }; })];
+  const [s, l] = ['short', 'long'].map((format) => buildGuide(mix, { format, controls: failedSample(20, () => 'Um passeio') }));
+  assert.equal(s.channels, 20);
+  assert.equal(l.channels, 20);
+  assert.equal(s.failed, 20);
+  assert.equal(l.failed, 0, 'quem falhou com Shorts não serve para comparar longos');
+  assert.ok(s.rows.every((r) => !/^l\d/.test(r.id)) && l.rows.every((r) => !/^s\d/.test(r.id)));
+});
+
+test('guia: ruído contra ruído não cria segredo', () => {
+  let found = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    let x = seed * 7919;
+    const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    const make = (viral) => Array.from({ length: 40 }, (_, i) => {
+      const c = ch({ id: 'UC' + i });
+      const vs = Array.from({ length: 8 }, (_, k) => vid(`x${i}_${k}`, viral && !k ? 90000 : 100, { publishedAt: NOW - (3 + rnd() * 80) * DAY, duration: 5 + rnd() * 170, title: `${rnd() < 0.4 ? 'EU' : 'Eles'} foram${rnd() < 0.5 ? '?' : ''}${rnd() < 0.3 ? ' #a' : ''}${rnd() < 0.4 ? '!' : ''} ${rnd() < 0.5 ? 7 : ''}`, tags: rnd() < 0.5 ? [] : Array(12).fill('a') }));
+      return { channel: c, analysis: m.analyzeChannel(c, vs, NOW), topic: i % 2 ? 'a' : 'b' };
+    });
+    found += buildGuide(make(true), { format: 'short', controls: make(false) }).evident.length;
+  }
+  assert.ok(found <= 5, `${found} falsos segredos em 10 amostras aleatórias`);
+});
+
+test('grupo de comparação: só canal parecido, com tempo de vida e sem nada perto de viral', () => {
+  const c = ch({ views: 4000, videoCount: 6 });
+  assert.ok(m.mayBeControl(c, F, NOW));
+  for (const o of [{ subs: 20000 }, { subs: null }, { createdAt: NOW - 10 * DAY }, { createdAt: NOW - 300 * DAY }, { videoCount: 3 }, { views: 90000 }]) assert.ok(!m.mayBeControl({ ...c, ...o }, F, NOW), JSON.stringify(o));
+  const six = (top) => m.analyzeChannel(c, [top, 100, 100, 100, 100, 100].map((v, k) => vid('c' + k, v)), NOW);
+  assert.ok(m.isControl(six(900)));
+  assert.ok(!m.isControl(six(15000)));
+  const q = controlSearch('terror', { ...F, format: 'long' }, 'pt-BR', NOW);
+  assert.equal(q.order, 'date');
+  assert.equal(q.videoDuration, 'medium');
+  assert.ok(q.publishedAfter < q.publishedBefore);
+});
+
+test('guia é leve: 300 canais de cada lado em menos de 2 segundos', () => {
   const data = sampleGuide(300);
+  const controls = failedSample(300, (i, k) => `Um passeio ${i % 9} ${k}`);
   const t = performance.now();
-  buildGuide(data);
+  buildGuide(data, { format: 'short', controls });
   assert.ok(performance.now() - t < 2000);
 });
 

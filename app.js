@@ -1,9 +1,9 @@
 import * as db from './src/db.js';
 import { createApi, getQuota, geminiModels, geminiJson, LIMITS } from './src/api.js';
-import { discover, loadUploads, loadVideos, saveFind, generalTopics, MARKETS, NICHES } from './src/engine.js';
+import { discover, findControls, loadUploads, loadVideos, saveFind, generalTopics, MARKETS, NICHES } from './src/engine.js';
 import { analyzeChannel, buildFormula, categoryOf, CATEGORY_NAMES, isShort, rankVideos, ratioOf, scoreOf, format } from './src/metrics.js';
 import { channelPrompt, formulaPrompt, ideasPrompt, parseChannelAi, parseFormulaAi, parseIdeasAi } from './src/prompts.js';
-import { buildGuide, describe } from './src/guide.js';
+import { buildGuide, describe, MIN_FAILED } from './src/guide.js';
 import { contactSheet, measureThumbs, thumbUrl, toBase64, toBlob } from './src/thumbs.js';
 
 const { fmt, times, pct, mins } = format;
@@ -78,12 +78,23 @@ const keyNotice = () => h('div', { class: 'notice' },
 async function loadEntries() {
   const finds = (await db.all('finds')).filter((f) => f.status !== 'dismissed');
   const channels = await db.getMany('channels', finds.map((f) => f.channelId));
-  const topics = new Map(finds.map((f) => [f.channelId, f.topic]));
+  const origin = new Map(finds.map((f) => [f.channelId, { topic: f.topic, market: f.market ?? db.DEFAULT_SETTINGS.market }]));
   const records = await db.getMany('analyses', [...channels.keys()]);
   return Promise.all([...channels.values()].map(async (channel) => ({
-    channel, analysis: analyzeChannel(channel, await db.videosOf(channel.id)), topic: topics.get(channel.id), ai: records.get(channel.id)?.ai,
+    channel, analysis: analyzeChannel(channel, await db.videosOf(channel.id)), ...origin.get(channel.id), ai: records.get(channel.id)?.ai,
   })));
 }
+/** Canais parecidos que ainda não viralizaram: o grupo de comparação do Guia. */
+async function loadControls() {
+  const rows = await db.all('controls');
+  const channels = await db.getMany('channels', rows.map((r) => r.channelId));
+  return Promise.all(rows.filter((r) => channels.has(r.channelId)).map(async (r) => {
+    const channel = channels.get(r.channelId);
+    return { channel, analysis: analyzeChannel(channel, await db.videosOf(channel.id)), topic: r.topic, market: r.market };
+  }));
+}
+const hasFormat = (e, kind) => e.analysis.viral.some((v) => (kind === 'short') === isShort(v));
+const mainFormat = (entries) => (entries.filter((e) => hasFormat(e, 'long')).length > entries.filter((e) => hasFormat(e, 'short')).length ? 'long' : 'short');
 
 // ---------- Início: destaques ----------
 const PAGE = 60;
@@ -114,6 +125,7 @@ async function homePage(alive) {
   if (missing.length && s.youtubeKey) {
     try { await loadVideos(createApi(s.youtubeKey), missing, 0); entries = await loadEntries(); } catch { /* sem cota ou internet: ficam em Outros */ }
   }
+  let controls = await loadControls();
   if (!alive()) return;
 
   const bar = h('div', { class: 'toolbar' });
@@ -138,9 +150,9 @@ async function homePage(alive) {
       body.replaceChildren(h('div', { class: 'empty' }, h('h2', {}, 'Seus destaques vão aparecer aqui'), h('p', { class: 'muted prose' }, 'Clique em "Buscar em todos os temas". O ViralCheck percorre nichos variados e traz os canais com vídeos que mais passaram do tamanho deles.')));
       return;
     }
-    const top = buildGuide(entries, home).rows?.[0];
+    const top = buildGuide(entries, { ...home, controls, format: home.format === 'any' ? mainFormat(entries) : home.format }).rows?.[0];
     body.replaceChildren(...[
-      top && top.verdict !== 'fraco' && top.verdict !== 'evite' && h('p', { class: 'hint' }, h('span', {}, h('strong', {}, `${top.label}: `), describe(top)), h('a', { href: '#/guia' }, 'Abrir o guia')),
+      top?.verdict === 'diferencial' && h('p', { class: 'hint' }, h('span', {}, h('strong', {}, `${top.label}: `), `${pct(top.viral)} ${top.kind === 'short' ? 'dos Shorts virais' : 'dos longos virais'}, contra ${pct(top.base)} ${top.failed === null ? 'dos vídeos normais dos mesmos canais. Falta comparar com quem não viralizou.' : 'em canais que não viralizaram.'}`), h('a', { href: '#/guia' }, 'Abrir o guia')),
       items.length ? h('ol', { class: 'grid' }, items.slice(0, home.shown).map(tile)) : h('p', { class: 'muted' }, 'Nenhum destaque com esses filtros. Troque o período, o formato ou a categoria.'),
       items.length > home.shown && h('div', {}, h('button', { type: 'button', onclick: () => { home.shown += PAGE; draw(); } }, `Mostrar mais (${items.length - home.shown})`)),
     ].filter(Boolean));
@@ -152,7 +164,7 @@ async function homePage(alive) {
     progress.replaceChildren(...progressView());
     showQuota();
     // Durante a busca a lista fica parada, para não mudar de lugar enquanto você lê.
-    if (reload && !run.active) { entries = await loadEntries(); if (alive()) draw(); }
+    if (reload && !run.active) { [entries, controls] = [await loadEntries(), await loadControls()]; if (alive()) draw(); }
   };
   go.textContent = run.active ? 'Parar' : 'Buscar em todos os temas';
   progress.replaceChildren(...progressView());
@@ -172,94 +184,147 @@ function tile({ channel: c, video: v, analysis }) {
 }
 
 // ---------- Guia ----------
-const guideView = { category: 'all', format: 'any' };
-const VERDICTS = { diferencial: 'Diferencial', pista: 'Pista', comum: 'Comum', evite: 'Evite', fraco: 'Sem padrão' };
+const guideView = { category: 'all', format: null };
+const GUIDES = [['short', 'Shorts', 'Shorts'], ['long', 'Vídeos longos', 'vídeos longos']];
+const VERDICTS = { diferencial: 'Diferencial', evite: 'Evite', falso: 'Não é segredo', pista: 'Pista', comum: 'Comum', fraco: 'Sem padrão' };
+
+/** Temas dos virais já guardados, primeiro os que têm menos canais para comparar. */
+function comparePairs(entries, controls, kind, settings) {
+  const key = (e) => `${e.market}|${e.topic}`;
+  const have = new Map();
+  for (const c of controls) have.set(key(c), (have.get(key(c)) ?? 0) + 1);
+  const topics = new Map();
+  for (const e of entries.filter((x) => x.topic && hasFormat(x, kind))) {
+    const row = topics.get(key(e)) ?? { topic: e.topic, market: e.market, format: kind, n: 0 };
+    row.n++;
+    topics.set(key(e), row);
+  }
+  const list = [...topics.entries()].sort(([a, x], [b, y]) => (have.get(a) ?? 0) - (have.get(b) ?? 0) || y.n - x.n).map(([, row]) => row).slice(0, 8);
+  return list.length ? list : NICHES.slice(0, 5).map((topic) => ({ topic, market: settings.market, format: kind }));
+}
 
 async function guidePage(alive) {
   const s = await db.getSettings();
-  const entries = await loadEntries();
+  let [entries, controls] = [await loadEntries(), await loadControls()];
   let thumbs = (await db.get('kv', 'thumbs'))?.value ?? {};
   if (!alive()) return;
   let measuring = true;
+  guideView.format ??= mainFormat(entries);
+  const progress = h('div', { class: 'progress', 'aria-live': 'polite' });
 
   async function draw() {
-    const g = buildGuide(entries, { ...guideView, thumbs });
+    const kind = guideView.format;
+    const [, , plain] = GUIDES.find(([k]) => k === kind);
+    const g = buildGuide(entries, { ...guideView, thumbs, controls });
     const items = rankVideos(entries, { ...guideView });
-    const ideas = await db.get('reports', 'ideias:' + guideView.category);
+    const ideas = await db.get('reports', `ideias:${kind}:${guideView.category}`) ?? await db.get('reports', 'ideias:' + guideView.category);
     const formula = await db.get('reports', 'formula');
     if (!alive()) return;
-    const pick = (key) => (e) => { guideView[key] = e.target.value; draw(); };
     const bar = h('div', { class: 'toolbar' }, h('h1', {}, 'Guia do vídeo viral'),
-      categorySelect(entries, guideView.category, pick('category'), { format: guideView.format }),
-      select(FORMATS, guideView.format, { 'aria-label': 'Formato', onchange: pick('format') }));
+      h('div', { class: 'tabs', role: 'group', 'aria-label': 'Formato' }, GUIDES.map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === kind), onclick: () => { guideView.format = k; guideView.category = 'all'; draw(); } },
+        `${label} (${entries.filter((e) => hasFormat(e, k)).length})`))),
+      categorySelect(entries, guideView.category, (e) => { guideView.category = e.target.value; draw(); }, { format: kind }));
     if (g.channels < 3) {
-      main.replaceChildren(bar, h('div', { class: 'empty' }, h('h2', {}, 'Ainda não há canais suficientes'), h('p', { class: 'muted prose' }, 'O guia compara pelo menos 3 canais com virais. Faça uma busca ou amplie os filtros acima.'), h('a', { class: 'btn', href: '#/' }, 'Ir para Início')));
+      main.replaceChildren(bar, progress, h('div', { class: 'empty' }, h('h2', {}, `Ainda não há canais suficientes de ${plain}`), h('p', { class: 'muted prose' }, 'O guia compara pelo menos 3 canais com virais neste formato. Faça uma busca ou veja o outro formato acima.'), h('a', { class: 'btn', href: '#/' }, 'Ir para Início')));
       return;
     }
+    const pairs = comparePairs(entries, controls, kind, s);
+    const compare = (cls) => h('button', { type: 'button', class: `compare ${cls}`, onclick: () => {
+      if (run.active) { run.active.abort(); return; }
+      if (!s.youtubeKey) { location.hash = '#/ajustes'; return; }
+      track({ searches: 0, budget: pairs.length, channels: 0, finds: 0, controls: 0, topic: pairs[0].topic, only: 'controls' },
+        (signal, onProgress) => findControls({ pairs, filters: s.filters, api: createApi(s.youtubeKey, { signal }), onProgress }));
+    } }, run.active ? 'Parar busca' : 'Buscar canais para comparar');
     // Redesenhar não pode fechar o que a pessoa abriu.
     const title = (d) => d.querySelector('summary').firstChild.textContent;
     const opened = new Set([...main.querySelectorAll('details[open]')].map(title));
     main.replaceChildren(...[
       bar,
+      !g.tested && h('div', { class: 'notice' }, h('div', { class: 'stack', style: 'gap:2px' },
+        h('strong', {}, 'Falta a prova: comparar com canais que não viralizaram'),
+        h('p', { class: 'small muted prose' }, `Se eles fazem a mesma coisa, aquilo não é o segredo. ${g.failed ? `Você tem ${g.failed} de ${MIN_FAILED} canais necessários neste recorte. ` : ''}A busca gasta até ${plural(pairs.length, 'busca', 'buscas')} das ${LIMITS.search} de hoje.`)), compare('primary')),
+      progress,
       h('section', { class: 'summary' },
         h('div', { class: 'stack' }, h('h2', {}, 'Resumo'), g.summary.map((t) => h('p', {}, t))),
-        h('dl', { class: 'facts' }, [['Canais', g.channels], ['Vídeos virais', g.virals], ['Categorias', g.categories], ['Confiança', g.confidence[0]]].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v)))),
-          h('p', { class: 'small muted' }, g.confidence[1]))),
-      h('div', { class: 'legend' },
-        h('span', {}, h('i', { style: 'background:var(--viral)' }), 'Virais'), h('span', {}, h('i', { style: 'background:var(--normal)' }), 'Vídeos normais dos mesmos canais'),
-        h('span', {}, h('b', {}, 'Diferencial'), ': separa os virais do resto'), h('span', {}, h('b', {}, 'Comum'), ': quase todos fazem, é o básico'),
-        measuring && h('span', { role: 'status' }, 'Medindo as cores das miniaturas…')),
-      h('ol', { class: 'chapters' }, g.chapters.map((c) => chapter(c, g))),
+        h('dl', { class: 'facts' }, [['Canais que viralizaram', g.channels], ['Não viralizaram', g.failed], ['Vídeos virais', g.virals], ['Confiança', g.confidence[0]]].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v)))),
+          h('p', { class: 'small muted' }, g.confidence[1]),
+          g.tested && g.confidence[0] !== 'boa' && h('p', {}, compare('')))),
+      h('section', {},
+        h('div', { class: 'stack', style: 'gap:6px' }, h('h2', {}, g.tested ? 'Padrões evidentes' : 'Padrões provisórios'),
+          g.chapters.length > 0 && h('div', { class: 'legend' },
+            h('span', {}, h('i', { style: 'background:var(--viral)' }), `Virais (${plain})`), h('span', {}, h('i', { style: 'background:var(--normal)' }), g.tested ? 'Canais que não viralizaram' : 'Vídeos normais dos mesmos canais'),
+            measuring && h('span', { role: 'status' }, 'Medindo as cores das miniaturas…'))),
+        g.chapters.length ? h('ol', { class: 'chapters' }, g.chapters.map((c) => chapter(c, g)))
+          : h('p', { class: 'muted prose' }, measuring ? 'Medindo as cores das miniaturas…' : `Nenhum dos ${g.rows.length} padrões testados passou na prova. Concentre-se no assunto e nos primeiros segundos, e faça mais buscas para aumentar a amostra.`)),
       g.combos.length > 0 && h('section', {}, h('h2', {}, 'Combinações que mais aparecem nos virais'),
-        h('ul', { class: 'combos' }, g.combos.map((c) => h('li', {}, h('p', {}, h('strong', {}, c.set.map((p) => p.label).join(' + '))), h('p', { class: 'small muted' }, `${pct(c.viral)} dos virais juntam tudo isso, contra ${pct(c.normal)} dos normais.`))))),
-      h('details', {}, h('summary', {}, `Ver os ${g.rows.length} padrões testados`), patternTable(g.rows)),
+        h('ul', { class: 'combos' }, g.combos.map((c) => h('li', {}, h('p', {}, h('strong', {}, c.set.map((p) => p.label).join(' + '))), h('p', { class: 'small muted' }, `${pct(c.viral)} dos virais juntam tudo isso, contra ${pct(c.base)} ${g.tested ? 'em quem não viralizou' : 'dos vídeos normais'}.`))))),
+      g.profile.length > 0 && h('section', {}, h('h2', {}, 'Perfil típico'), h('p', { class: 'small muted' }, 'Serve para se orientar. Não é o segredo.'), h('ul', { class: 'plain prose' }, g.profile.map((t) => h('li', {}, t)))),
+      g.others.length > 0 && h('details', {}, h('summary', {}, `Ver os ${g.others.length} padrões sem prova suficiente`), patternTable(g.others)),
       ideas && ideasReport(ideas, items),
       formula && formulaReport(formula),
       h('details', {}, h('summary', {}, 'Ir além com uma IA grátis (opcional)'), aiExtras({ s, entries, items, g, draw })),
-      h('p', { class: 'small muted prose' }, 'Cada canal tem o mesmo peso. As palavras que você buscou ficam fora da contagem. Os padrões mostram o que acompanha os virais encontrados com os seus filtros, não garantem o resultado.'),
+      h('p', { class: 'small muted prose' }, 'Cada canal tem o mesmo peso, e a comparação é feita dentro do mesmo tema quando há canais dos dois lados. As palavras que você buscou ficam fora da contagem. Os padrões mostram o que acompanha os virais encontrados com os seus filtros, não garantem o resultado.'),
     ].filter(Boolean));
     for (const d of main.querySelectorAll('details')) if (opened.has(title(d))) d.open = true;
   }
-  await draw();
 
-  // Miniaturas: até 2 virais e 3 normais por canal, medidas uma vez e guardadas.
-  const wanted = entries.filter((e) => e.analysis.viral.length).slice(0, 150)
-    .flatMap((e) => [...e.analysis.viral.slice(0, 2), ...e.analysis.normal.slice(0, 3)]);
-  const missing = wanted.some((v) => !(v.id in thumbs));
-  if (missing) {
-    thumbs = await measureThumbs(wanted, thumbs, isShort, alive);
-    await db.put('kv', { key: 'thumbs', value: Object.fromEntries(wanted.filter((v) => v.id in thumbs).map((v) => [v.id, thumbs[v.id]])) });
+  // Miniaturas: por canal e formato, até 2 virais e 3 normais, medidas uma vez e guardadas.
+  async function measure() {
+    const some = (list, n) => [true, false].flatMap((k) => list.filter((v) => isShort(v) === k).slice(0, n));
+    const wanted = [
+      ...entries.filter((e) => e.analysis.viral.length).slice(0, 150).flatMap((e) => [...some(e.analysis.viral, 2), ...some(e.analysis.normal, 3)]),
+      ...controls.slice(0, 150).flatMap((e) => some(e.analysis.normal, 3)),
+    ];
+    if (wanted.some((v) => !(v.id in thumbs))) {
+      thumbs = await measureThumbs(wanted, thumbs, isShort, alive);
+      await db.put('kv', { key: 'thumbs', value: Object.fromEntries(wanted.filter((v) => v.id in thumbs).map((v) => [v.id, thumbs[v.id]])) });
+    }
+    measuring = false;
+    if (alive() && !main.contains(document.activeElement?.closest('textarea, input'))) await draw();
   }
-  measuring = false;
-  if (alive() && !main.contains(document.activeElement?.closest('textarea, input'))) await draw();
+
+  run.redraw = async (reload = true) => {
+    if (!alive()) return;
+    progress.replaceChildren(...progressView());
+    showQuota();
+    for (const b of main.querySelectorAll('.compare')) b.textContent = run.active ? 'Parar busca' : 'Buscar canais para comparar';
+    if (!reload || run.active || document.activeElement?.closest('textarea, input')) return;
+    [entries, controls] = [await loadEntries(), await loadControls()];
+    if (!alive()) return;
+    await draw();
+    if (!measuring) await measure();
+  };
+  progress.replaceChildren(...progressView());
+  await draw();
+  await measure();
 }
 
 function chapter(c, g) {
   const terms = (title, list) => list.length > 0 && h('div', {}, h('p', { class: 'small muted' }, title),
-    h('p', { class: 'terms' }, list.map((t) => h('span', { class: t.rises ? 'up' : null, title: `Em ${t.channels} canais. Exemplo: ${t.video.title}` }, t.term, h('small', {}, ` ${t.channels}`)))));
+    h('p', { class: 'terms' }, list.map((t) => h('span', { title: `Em ${t.channels} canais. Exemplo: ${t.video.title}` }, t.term, h('small', {}, ` ${t.channels}`)))));
   return h('li', {},
-    h('div', { class: 'say' }, h('h2', {}, c.title), h('p', { class: 'lead' }, c.lead), c.facts.map((t) => h('p', { class: 'small muted' }, t))),
-    h('div', { class: 'proof' }, c.rows.map(patternRow),
-      c.id === 'palavras' && [terms('Palavras em mais canais (o número é a quantidade de canais; em destaque, as que dobram nos virais)', g.words), terms('Hashtags em mais canais', g.hashtags)]));
+    h('div', { class: 'say' }, h('h2', {}, c.title), h('p', { class: 'lead' }, c.lead)),
+    h('div', { class: 'proof' }, c.rows.map((r) => patternRow(r, g.tested)),
+      c.id === 'palavras' && [terms(`Palavras que aparecem pelo menos 2× mais nos virais (o número é a quantidade de canais)`, g.words), terms('Hashtags que aparecem pelo menos 2× mais nos virais', g.hashtags)]));
 }
 
-const verdict = (r) => h('span', { class: `tag v-${r.verdict}` }, VERDICTS[r.verdict]);
-const bars = (r) => h('span', { class: 'bars', 'aria-hidden': 'true' }, h('i', { style: `width:${r.viral * 100}%;background:var(--viral)` }), r.normal !== null && h('i', { style: `width:${r.normal * 100}%;background:var(--normal)` }));
-const versus = (r) => h('span', { class: 'num nums' }, h('strong', {}, pct(r.viral)), h('span', { class: 'muted' }, r.normal === null ? '' : ` × ${pct(r.normal)}`));
+const verdict = (r, tested = true) => (tested || r.verdict !== 'diferencial' ? h('span', { class: `tag v-${r.verdict}` }, VERDICTS[r.verdict]) : h('span', { class: 'tag' }, 'Provisório'));
+const bars = (r) => h('span', { class: 'bars', 'aria-hidden': 'true' }, h('i', { style: `width:${r.viral * 100}%;background:var(--viral)` }), r.base !== null && h('i', { style: `width:${r.base * 100}%;background:var(--normal)` }));
+const versus = (r) => h('span', { class: 'num nums' }, h('strong', {}, pct(r.viral)), h('span', { class: 'muted' }, r.base === null ? '' : ` × ${pct(r.base)}`));
 
-const patternRow = (r) => h('details', { class: 'pattern' },
-  h('summary', {}, h('span', {}, r.label), bars(r), versus(r), verdict(r)),
+const patternRow = (r, tested) => h('details', { class: 'pattern' },
+  h('summary', {}, h('span', {}, r.label), bars(r), versus(r), verdict(r, tested)),
   h('div', { class: 'small stack', style: 'gap:4px' }, h('p', {}, describe(r)),
-    r.groups > 1 && r.spread > 0 && h('p', {}, `O padrão se mantém em ${r.spread} de ${r.groups} categorias com canais suficientes.`),
+    r.verdict === 'diferencial' && r.groups > 1 && h('p', {}, `Aparece acima dessa comparação em ${r.spread} de ${r.groups} categorias com canais suficientes.`),
     r.examples.length > 0 && h('p', {}, 'Exemplos: ', r.examples.map((v, i) => [i ? ' · ' : '', ext(yt('watch?v=' + v.id), v.title)]))));
 
 const patternTable = (rows) => h('div', { class: 'scroll' }, h('table', {},
-  h('thead', {}, h('tr', {}, h('th', {}, 'Padrão'), h('th', { class: 'r' }, 'Virais'), h('th', { class: 'r' }, 'Normais'), h('th', { class: 'r' }, 'Canais comparados'), h('th', {}, 'Leitura'))),
-  h('tbody', {}, rows.map((r) => h('tr', {}, h('td', {}, r.label), h('td', { class: 'r' }, pct(r.viral)), h('td', { class: 'r' }, r.normal === null ? '–' : pct(r.normal)), h('td', { class: 'r' }, r.pairs), h('td', {}, verdict(r)))))));
+  h('thead', {}, h('tr', {}, h('th', {}, 'Padrão'), h('th', { class: 'r' }, 'Virais'), h('th', { class: 'r' }, 'Não viralizaram'), h('th', { class: 'r' }, 'Normais do mesmo canal'), h('th', {}, 'Leitura'))),
+  h('tbody', {}, rows.map((r) => h('tr', {}, h('td', {}, r.label), h('td', { class: 'r' }, pct(r.viral)), [r.failed, r.normal].map((n) => h('td', { class: 'r' }, n === null ? '–' : pct(n))), h('td', {}, verdict(r)))))));
 
 function aiExtras({ s, entries, items, g, draw }) {
   const niche = h('input', { value: s.myNiche, placeholder: 'ex.: história do Brasil para iniciantes', onchange: () => { s.myNiche = niche.value.trim(); db.saveSettings({ myNiche: s.myNiche }); } });
-  const clues = g.rows.filter((r) => r.verdict !== 'fraco').slice(0, 12).map((r) => `${r.label}: ${describe(r)}`);
+  const clues = g.rows.filter((r) => !['comum', 'fraco'].includes(r.verdict)).slice(0, 12).map((r) => `${r.label}: ${describe(r)}`);
   const store = (id, parse, extra, done) => async (text) => {
     await db.put('reports', { id, at: Date.now(), ...extra, ...parse(text) });
     await draw();
@@ -269,11 +334,11 @@ function aiExtras({ s, entries, items, g, draw }) {
   return h('div', { class: 'stack', style: 'gap:28px;padding-top:16px' },
     h('section', {}, h('h2', {}, '10 ideias para gravar'), h('p', { class: 'muted prose' }, 'A IA recebe os melhores vídeos desta categoria e os padrões acima, e devolve título, miniatura, gancho e roteiro.'),
       h('div', { class: 'form' }, field('Sobre o que é o seu canal? (opcional)', niche)),
-      aiPanel({ settings: s, name: 'destaques', prompt: () => ideasPrompt(items, clues, { category: categoryName(guideView.category), niche: niche.value.trim() }), sheet: () => contactSheet(items.map((i) => i.video), []), onText: store('ideias:' + guideView.category, parseIdeasAi, {}, 'Ideias importadas.') })),
-    h('section', {}, h('h2', {}, 'Fórmula escrita pela IA'), h('p', { class: 'muted prose' }, 'Usa todos os canais guardados e as análises de IA que você já importou.'),
+      aiPanel({ settings: s, name: 'destaques', prompt: () => ideasPrompt(items, clues, { category: `${categoryName(guideView.category)}, só ${guideView.format === 'short' ? 'Shorts' : 'vídeos longos'}`, niche: niche.value.trim() }), sheet: () => contactSheet(items.map((i) => i.video), []), onText: store(`ideias:${guideView.format}:${guideView.category}`, parseIdeasAi, {}, 'Ideias importadas.') })),
+    h('section', {}, h('h2', {}, 'Fórmula escrita pela IA'), h('p', { class: 'muted prose' }, 'Usa todos os canais guardados, os padrões deste guia e as análises de IA que você já importou.'),
       aiPanel({ settings: s, name: 'formula', sheet: null, prompt: () => {
         const ai = new Map(entries.filter((e) => e.ai).map((e) => [e.channel.id, e.ai]));
-        return formulaPrompt(buildFormula(entries, ai), entries, ai);
+        return formulaPrompt(buildFormula(entries, ai), entries, ai, { formato: guideView.format === 'short' ? 'Shorts' : 'vídeos longos', canais_que_nao_viralizaram: g.failed, padroes: clues });
       }, onText: store('formula', parseFormulaAi, { channels: g.channels }, 'Fórmula importada.') })));
 }
 
@@ -369,7 +434,7 @@ function progressView() {
     st && run.active && h('progress', { max: st.budget, value: st.searches, 'aria-label': 'Andamento da busca' }),
     st && h('p', { class: 'small muted num' },
       run.active ? `Buscando “${st.topic}”: ` : 'Última busca: ',
-      `${plural(st.finds, 'achado novo', 'achados novos')} em ${plural(st.channels, 'canal conferido', 'canais conferidos')}, com ${plural(st.searches, 'busca', 'buscas')}.`),
+      st.only ? `${plural(st.controls, 'canal novo para comparar', 'canais novos para comparar')} entre ${plural(st.channels, 'canal conferido', 'canais conferidos')}, com ${plural(st.searches, 'busca', 'buscas')}.` : `${plural(st.finds, 'achado novo', 'achados novos')} em ${plural(st.channels, 'canal conferido', 'canais conferidos')}, com ${plural(st.searches, 'busca', 'buscas')}.${st.controls ? ` Mais ${plural(st.controls, 'canal que não viralizou', 'canais que não viralizaram')}, para o Guia comparar.` : ''}`),
     run.error && h('p', { class: 'notice error' }, run.error),
   ].filter(Boolean);
 }
@@ -380,18 +445,21 @@ async function startRun(cfg) {
     cfg = { ...cfg, topics: general.topics };
     await db.saveSettings({ nicheCursor: general.next });
   }
+  view.tab = 'new';
+  await track({ searches: 0, budget: cfg.budget, channels: 0, finds: 0, controls: 0, topic: cfg.topics[0] }, (signal, onProgress) => discover({
+    topics: cfg.topics, filters: cfg.filters, market: cfg.market, budget: cfg.budget, api: createApi(cfg.youtubeKey, { signal }), onProgress, onFind: () => run.redraw(),
+  }));
+}
+
+/** Uma busca por vez, com andamento, cancelamento e aviso de erro. */
+async function track(stats, work) {
+  if (run.active) return;
   run.active = new AbortController();
   run.error = '';
-  run.stats = { searches: 0, budget: cfg.budget, channels: 0, finds: 0, topic: cfg.topics[0] };
-  view.tab = 'new';
+  run.stats = stats;
   run.redraw();
   try {
-    await discover({
-      topics: cfg.topics, filters: cfg.filters, market: cfg.market, budget: cfg.budget,
-      api: createApi(cfg.youtubeKey, { signal: run.active.signal }),
-      onProgress: (st) => { run.stats = st; run.redraw(false); },
-      onFind: () => run.redraw(),
-    });
+    await work(run.active.signal, (st) => { run.stats = st; run.redraw(false); });
   } catch (e) {
     if (e.name !== 'AbortError') run.error = e.message;
   }

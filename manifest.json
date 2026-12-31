@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ViralCheck",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Encontra canais pequenos e novos do YouTube com vídeos virais e ajuda a descobrir o porquê.",
   "minimum_chrome_version": "123",
   "permissions": ["unlimitedStorage"],

@@ -22,7 +22,8 @@ Um canal dentro dos limites de inscritos e idade, com ao menos um vídeo que pas
 
 - **Dentro do canal:** os virais são comparados com os vídeos normais *do mesmo canal*. Olhar só para virais engana: se todos os vídeos têm emoji, emoji não explica nada.
 - **Entre canais:** a diferença é calculada em cada canal e depois se verifica se ela se repete em muitos deles.
-- **Guia local:** cerca de 50 padrões de formato, título, palavras, miniatura, descrição e horário. Cada canal tem o mesmo peso; um teste por troca de sinais e a correção de Benjamini-Hochberg descartam coincidências; o texto das dicas é montado por regras, sem IA externa.
+- **Contra quem não viralizou:** 1 em cada 5 buscas procura, por data, canais do mesmo tema, tamanho e idade, com 5 vídeos ou mais e nenhum acima de 10 mil views. Um padrão só é "diferencial" se separar os virais deles. A comparação embaralha os rótulos dentro de cada tema, para uma mania do tema não passar por segredo.
+- **Guia local:** um para Shorts e outro para vídeos longos, com dezenas de padrões de duração, título, palavras, miniatura, descrição e horário. Cada canal tem o mesmo peso; testes de permutação e a correção de Benjamini-Hochberg (5%) descartam coincidências, e só o que passa aparece aberto; o texto das dicas é montado por regras, sem IA externa.
 - **IA grátis:** prompt pronto para colar em qualquer chat (com um painel de miniaturas para anexar) e importação do JSON de resposta. Opcional: chave grátis do Gemini para fazer em um clique.
 
 ## Limites

@@ -16,7 +16,7 @@ Extensão grátis para o Chrome que encontra canais pequenos e novos do YouTube 
 ## Telas
 
 - **Início:** o maior destaque de cada canal, em lista compacta, com filtros de categoria, período e formato.
-- **Guia:** dicas escritas a partir das estatísticas dos canais guardados, calculadas no próprio navegador. Fica útil a partir de uns 20 canais com vídeos comuns para comparar.
+- **Guia:** um para Shorts e outro para vídeos longos. Mostra só os padrões que separam os virais de canais parecidos que não viralizaram, calculados no próprio navegador. A comparação começa com 15 canais que não viralizaram e fica mais firme a partir de 40 de cada lado.
 - **Descobrir:** busca por temas e filtros. Mantenha a aba aberta durante a busca.
 - **Canal:** análise de um canal, com a opção de pedir a explicação a uma IA grátis e colar a resposta de volta.
 - **Radar:** no YouTube, um selo verde marca os vídeos que passam nos seus filtros.

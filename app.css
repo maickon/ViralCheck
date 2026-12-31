@@ -154,6 +154,7 @@ td.wide { min-width: 260px; overflow-wrap: anywhere; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .toolbar h1 { font-size: 20px; margin-right: auto; }
 .toolbar select { width: auto; max-width: 220px; }
+.toolbar .tabs { margin-right: 8px; }
 .progress:empty { display: none; }
 .chips button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 
@@ -198,13 +199,11 @@ main.wide { max-width: 1760px; padding-top: 14px; gap: 10px; }
 .bars i { height: 6px; border-radius: 2px; min-width: 1px; }
 .nums { white-space: nowrap; font-size: 14px; }
 .v-diferencial { background: var(--mark); color: var(--on-mark); padding: 1px 7px; border-radius: 3px; justify-self: start; }
-.v-comum, .v-fraco { color: var(--muted); }
+.v-comum, .v-fraco, .v-falso, .v-pista { color: var(--muted); }
 .v-evite { color: var(--danger); }
 .terms { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 8px; }
 .terms span { border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: 1px 8px; font-size: 14px; }
 .terms small { color: var(--muted); }
-.terms .up { background: var(--mark); color: var(--on-mark); border-color: transparent; }
-.terms .up small { color: inherit; }
 .combos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 32px; }
 main > details > summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 .ideas { padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; }

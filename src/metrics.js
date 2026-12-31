@@ -60,6 +60,16 @@ export function evaluate(c, videos, f, now = Date.now()) {
   };
 }
 
+// ---------- grupo de comparação: canais parecidos que ainda não viralizaram ----------
+/** Checagem barata, antes de baixar os vídeos: mesmo tamanho e idade, mas poucas views no total. */
+export function mayBeControl(c, f, now = Date.now()) {
+  const age = (now - c.createdAt) / DAY;
+  return c.subs !== null && c.subs <= f.maxSubs && age <= f.maxAgeDays && age >= Math.min(30, f.maxAgeDays / 2)
+    && c.videoCount >= 5 && c.views < f.minViews;
+}
+/** Teve chance (5 vídeos ou mais já maduros) e nenhum chegou perto de viralizar. */
+export const isControl = (a) => !a.viral.length && a.normal.length >= 5 && a.normal[0].views < VIRAL_MIN;
+
 // ---------- características de um vídeo ----------
 export const titleWords = (s) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 const hasAny = (list) => { const set = new Set(list.split(' ')); return (v) => titleWords(v.title).some((w) => set.has(w)); };

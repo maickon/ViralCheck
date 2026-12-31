@@ -1,5 +1,5 @@
 import * as db from './db.js';
-import { evaluate, channelFits } from './metrics.js';
+import { analyzeChannel, evaluate, channelFits, isControl, mayBeControl } from './metrics.js';
 
 const { DAY } = db;
 
@@ -52,6 +52,7 @@ export async function loadUploads(api, channel, max = 50) {
 }
 
 export async function saveFind(found, extra) {
+  await db.remove('controls', found.channelId);
   return db.update('finds', found.channelId, (old) => ({
     status: 'new', foundAt: Date.now(), ...old, ...found, ...(old ? {} : extra),
   }));
@@ -63,6 +64,50 @@ async function confirm(api, channel, seen, filters, extra, now) {
   const videos = [...new Map([...seen, ...uploads].map((v) => [v.id, v])).values()];
   const found = evaluate(channel, videos, filters, now);
   return found && saveFind(found, extra);
+}
+
+// ---------- grupo de comparação ----------
+/** Guarda canais parecidos que ainda não viralizaram. Custa cerca de 2 consultas por canal e nenhuma busca. */
+export async function saveControls(api, channels, filters, extra, room, now = Date.now()) {
+  if (room <= 0) return 0;
+  const fits = channels.filter((c) => c && c.uploads && mayBeControl(c, filters, now));
+  const ids = fits.map((c) => c.id);
+  const [finds, known] = [await db.getMany('finds', ids), await db.getMany('controls', ids)];
+  const fresh = fits.filter((c) => !finds.has(c.id) && !known.has(c.id)).slice(0, room);
+  const lists = [];
+  for (let i = 0; i < fresh.length; i += 5) {
+    lists.push(...await Promise.all(fresh.slice(i, i + 5).map(async (c) => (await api.uploadIds(c.uploads, 50)).slice(0, 50))));
+  }
+  const byChannel = Map.groupBy(await loadVideos(api, lists.flat(), 7 * DAY), (v) => v.channelId);
+  const rows = fresh.filter((c) => isControl(analyzeChannel(c, byChannel.get(c.id) ?? [], now)))
+    .map((c) => ({ channelId: c.id, at: now, ...extra }));
+  await db.putMany('controls', rows);
+  return rows.length;
+}
+
+/** Vídeos por data, não por views: é onde aparecem os canais que não decolaram. */
+export function controlSearch(q, filters, market, now = Date.now()) {
+  const { regionCode, relevanceLanguage } = MARKETS[market] ?? {};
+  const iso = (days) => new Date(now - days * DAY).toISOString();
+  const span = Math.max(2, Math.min(filters.publishedDays, filters.maxAgeDays));
+  return { regionCode, relevanceLanguage, q, type: 'video', order: 'date', publishedAfter: iso(span), publishedBefore: iso(Math.min(7, span / 2)), videoDuration: { short: 'short', long: 'medium' }[filters.format] };
+}
+
+/** Busca só o grupo de comparação, nos mesmos temas dos virais já guardados. Uma busca por tema. */
+export async function findControls({ pairs, filters, api, perTopic = 12, onProgress = () => {}, now = Date.now() }) {
+  const stats = { searches: 0, budget: pairs.length, channels: 0, finds: 0, controls: 0, topic: '', only: 'controls' };
+  for (const { topic, market, format } of pairs) {
+    stats.topic = topic;
+    onProgress({ ...stats });
+    const page = await api.search(controlSearch(topic, { ...filters, format }, market, now));
+    stats.searches++;
+    const ids = [...new Set((page.items ?? []).map((i) => i.snippet.channelId))];
+    const channels = await loadChannels(api, ids, now);
+    stats.channels += ids.length;
+    stats.controls += await saveControls(api, ids.map((id) => channels.get(id)), filters, { topic, market }, perTopic, now);
+    onProgress({ ...stats });
+  }
+  return stats;
 }
 
 // ---------- caminhos de busca ----------
@@ -104,11 +149,33 @@ export function pickArm(arms, used, budget) {
 
 export async function discover({ topics, filters, market, budget, api, onProgress = () => {}, onFind = () => {}, now = Date.now() }) {
   const arms = buildArms(topics, filters, market, now);
-  const stats = { searches: 0, budget, channels: 0, videos: 0, finds: 0, topic: '' };
+  const stats = { searches: 0, budget, channels: 0, videos: 0, finds: 0, controls: 0, topic: '' };
+  // 1 em cada 5 buscas procura canais que não viralizaram, no mesmo tema.
+  const waiting = [...topics];
+  const perTopic = Math.max(5, Math.ceil((budget * 3) / topics.length));
+  const taken = new Map();
+  const compare = async (channels, topic) => {
+    const n = await saveControls(api, channels, filters, { topic, market }, perTopic - (taken.get(topic) ?? 0), now);
+    taken.set(topic, (taken.get(topic) ?? 0) + n);
+    stats.controls += n;
+  };
   const checked = new Set();
   const seenChannels = new Set();
 
   while (stats.searches < budget) {
+    if (stats.searches % 5 === 4 && waiting.length) {
+      const topic = waiting.shift();
+      stats.topic = topic;
+      onProgress({ ...stats });
+      const page = await api.search(controlSearch(topic, filters, market, now));
+      stats.searches++;
+      const ids = [...new Set((page.items ?? []).map((i) => i.snippet.channelId))];
+      ids.forEach((id) => seenChannels.add(id));
+      const channels = await loadChannels(api, ids, now);
+      await compare(ids.map((id) => channels.get(id)), topic);
+      onProgress({ ...stats });
+      continue;
+    }
     const arm = pickArm(arms, stats.searches, budget);
     if (!arm) break;
     stats.topic = arm.topic;
@@ -137,12 +204,13 @@ export async function discover({ topics, filters, market, budget, api, onProgres
       if (arm.kind === 'video' && !evaluate(channel, own, filters, now)) continue;
       checked.add(channel.id);
       const known = await db.get('finds', channel.id);
-      const find = await confirm(api, channel, own, filters, { source: 'busca', topic: arm.topic }, now);
+      const find = await confirm(api, channel, own, filters, { source: 'busca', topic: arm.topic, market }, now);
       if (!find || find.status === 'dismissed') continue;
       if (!known) { arm.found++; stats.finds++; }
       onFind(find);
       onProgress({ ...stats });
     }
+    await compare(ids.map((id) => channels.get(id)), arm.topic);
   }
   onProgress({ ...stats, done: true });
   return stats;

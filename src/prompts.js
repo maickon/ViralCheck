@@ -70,7 +70,7 @@ DADOS
 ${JSON.stringify(data)}`;
 }
 
-export function formulaPrompt(formula, entries, aiByChannel) {
+export function formulaPrompt(formula, entries, aiByChannel, proof = null) {
   const channels = entries
     .filter((e) => e.analysis.viral.length)
     .sort((a, b) => b.analysis.viral[0].ratio - a.analysis.viral[0].ratio)
@@ -95,6 +95,7 @@ export function formulaPrompt(formula, entries, aiByChannel) {
     })),
     palavras_em_mais_canais: formula.words,
     fatores_apontados_por_ia: formula.aiFactors,
+    ...(proof && { comparacao_com_quem_nao_viralizou: proof }),
     canais: channels,
   };
   const shape = {
@@ -109,7 +110,7 @@ export function formulaPrompt(formula, entries, aiByChannel) {
   };
   return `Você é um pesquisador de vídeos virais. Os dados abaixo são de canais pequenos e novos do YouTube cujos vídeos passaram muito do tamanho do canal. Encontre o que se repete entre canais diferentes e monte uma fórmula testável.
 
-A amostra só tem canais que deram certo. Características marcadas como "sem sinal" podem ser coincidência: não as use como base da fórmula.
+As listas de canais e de características só têm canais que deram certo.${proof?.canais_que_nao_viralizaram ? ' Em "comparacao_com_quem_nao_viralizou" estão os padrões já conferidos contra canais parecidos que não viralizaram: dê mais peso a eles e descarte o que os dois grupos fazem.' : ''} Características marcadas como "sem sinal" podem ser coincidência: não as use como base da fórmula.
 
 ${RULES}
 ${JSON.stringify(shape, null, 1)}
