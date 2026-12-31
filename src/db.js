@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS = {
   topics: [],
   nicheCursor: 0,
   myNiche: '',
+  dollar: 0, // quantos reais vale 1 dólar; 0 = mostrar só em dólar
   filters: {
     minSubs: 0,
     maxSubs: 10000,

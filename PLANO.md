@@ -26,6 +26,11 @@ Um canal dentro dos limites de inscritos e idade, com ao menos um vídeo que pas
 - **Guia local:** um para Shorts e outro para vídeos longos, com dezenas de padrões de duração, título, palavras, miniatura, descrição e horário. Cada canal tem o mesmo peso; testes de permutação e a correção de Benjamini-Hochberg (5%) descartam coincidências, e só o que passa aparece aberto; o texto das dicas é montado por regras, sem IA externa.
 - **IA grátis:** prompt pronto para colar em qualquer chat (com um painel de miniaturas para anexar) e importação do JSON de resposta. Opcional: chave grátis do Gemini para fazer em um clique.
 
+## Ganhos e monetização
+
+- **Ganhos:** views de longos e de Shorts × faixa por mil views do país do público. A IA só classifica nicho e público; a conta é local. As faixas ficam em `src/money.js`, com as fontes.
+- **Monetizado?** Cruza inscritos (1.000), alcance (4.000 horas ou 10 milhões de views em Shorts) e o campo `yt_ad` da página do vídeo. Em uma amostra de 65 vídeos, o sinal apareceu em 1 de 16 com menos de 1.000 inscritos e em 24 de 30 com mais de 100 mil. Não é oficial: página inesperada conta como "não verificado".
+
 ## Limites
 
 A API pública não mostra retenção, CTR da miniatura, origem do tráfego nem a transcrição de vídeos de terceiros. O resultado são **padrões associados** à viralização, bons para gerar hipóteses e testar, não uma prova de causa.
@@ -44,6 +49,7 @@ ViralCheck/
   src/engine.js      motor de descoberta
   src/guide.js       estatística entre canais e texto do guia
   src/prompts.js     prompts e leitura do JSON da IA
+  src/money.js       ganhos estimados e chance de monetização
   src/thumbs.js      painel de miniaturas
 tests/               node --test
 ```

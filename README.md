@@ -18,14 +18,14 @@ Extensão grátis para o Chrome que encontra canais pequenos e novos do YouTube 
 - **Início:** o maior destaque de cada canal, em lista compacta, com filtros de categoria, período e formato.
 - **Guia:** um para Shorts e outro para vídeos longos. Mostra só os padrões que separam os virais de canais parecidos que não viralizaram, calculados no próprio navegador. A comparação começa com 15 canais que não viralizaram e fica mais firme a partir de 40 de cada lado.
 - **Descobrir:** busca por temas e filtros. Mantenha a aba aberta durante a busca.
-- **Canal:** análise de um canal, com a opção de pedir a explicação a uma IA grátis e colar a resposta de volta.
+- **Canal:** análise de um canal, com ganhos estimados, indicação de "provavelmente monetizado" e a opção de pedir a explicação a uma IA grátis e colar a resposta de volta.
 - **Radar:** no YouTube, um selo verde marca os vídeos que passam nos seus filtros.
 
 ![Tela Guia com dados fictícios](docs/img/guia.webp)
 
 ## Privacidade e limites
 
-Não há servidor: os dados e a chave ficam no seu navegador. O plugin consulta o YouTube com a sua chave. Os padrões mostram o que acompanha os vídeos virais, não garantem resultado. O YouTube não divulga retenção, cliques na miniatura nem origem das views de canais de terceiros.
+Não há servidor: os dados e a chave ficam no seu navegador. O plugin consulta o YouTube com a sua chave e, na tela do canal, lê a página pública de 3 vídeos, sem a sua conta, para saber se aceitam anúncios. Ganhos e monetização são estimativas. Os padrões mostram o que acompanha os vídeos virais, não garantem resultado. O YouTube não divulga retenção, cliques na miniatura nem origem das views de canais de terceiros.
 
 ## Desenvolvimento
 

@@ -146,6 +146,27 @@ export function toVideo(i) {
   };
 }
 
+// ---------- sinal de anúncio ----------
+/**
+ * A API não informa monetização, mas a página pública do vídeo diz se ele aceita anúncios.
+ * Não é um recurso oficial e pode mudar: página fora do esperado conta como "não verificado", nunca como "não".
+ * Sem cookies, para não depender da conta de quem usa (o Premium esconde anúncios).
+ */
+export function readAdSignal(html) {
+  if (/"key":\s*"yt_ad",\s*"value":\s*"1"/.test(html)) return true;
+  return /"playabilityStatus":\s*\{\s*"status":\s*"OK"/.test(html) && html.includes('"serviceTrackingParams"') ? false : null;
+}
+export async function adSignal(videoIds) {
+  const answers = await Promise.all(videoIds.map(async (id) => {
+    try {
+      const res = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(id)}`, { credentials: 'omit', signal: AbortSignal.timeout(20000) });
+      return res.ok ? readAdSignal(await res.text()) : null;
+    } catch { return null; }
+  }));
+  const known = answers.filter((a) => a !== null);
+  return { seen: known.filter(Boolean).length, checked: known.length, at: Date.now() };
+}
+
 // ---------- Gemini (opcional, plano grátis) ----------
 async function gemini(path, key, body) {
   let res;

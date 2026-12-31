@@ -1,9 +1,10 @@
 import * as db from './src/db.js';
-import { createApi, getQuota, geminiModels, geminiJson, LIMITS } from './src/api.js';
+import { adSignal, createApi, getQuota, geminiModels, geminiJson, LIMITS } from './src/api.js';
 import { discover, findControls, loadUploads, loadVideos, saveFind, generalTopics, MARKETS, NICHES } from './src/engine.js';
 import { analyzeChannel, buildFormula, categoryOf, CATEGORY_NAMES, isShort, rankVideos, ratioOf, scoreOf, format } from './src/metrics.js';
 import { channelPrompt, formulaPrompt, ideasPrompt, parseChannelAi, parseFormulaAi, parseIdeasAi } from './src/prompts.js';
 import { buildGuide, describe, MIN_FAILED } from './src/guide.js';
+import { AUDIENCES, estimate, guessAudience, monetization, moneyRange, NICHE_VALUES, RULES } from './src/money.js';
 import { contactSheet, measureThumbs, thumbUrl, toBase64, toBlob } from './src/thumbs.js';
 
 const { fmt, times, pct, mins } = format;
@@ -586,6 +587,7 @@ async function channelPage(alive, id) {
         ['Vídeos públicos', fmt(channel.videoCount)], ['Virais', `${a.viral.length} de ${a.rows.length}`],
         ['Mediana de views', a.medianViews === null ? '–' : fmt(a.medianViews)],
       ].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
+      a.rows.length > 0 && moneySection({ channel, a, record, s, change: async (patch) => { record = await db.update('analyses', id, (old) => ({ ...old, channelId: id, money: { ...old?.money, ...patch } })); return record; } }),
       record.ai && aiReport(record.ai, a),
       h('section', {}, h('h2', {}, 'O que os dados mostram'), h('ul', { class: 'signals prose' }, a.signals.map((t) => h('li', {}, t)))),
       a.rows.length > 1 && h('section', {}, h('h2', {}, 'Vídeos em ordem de publicação'), chart(channel, a)),
@@ -608,6 +610,64 @@ async function channelPage(alive, id) {
     ].filter(Boolean));
   }
   if (alive()) await draw();
+  // Sinal de anúncio: 3 vídeos mais vistos, guardado por 7 dias.
+  if (!alive() || (record.ads?.checked && Date.now() - record.ads.at < 7 * DAY)) return;
+  const top = analyzeChannel(channel, await db.videosOf(id)).rows.sort((x, y) => y.views - x.views).slice(0, 3).map((v) => v.id);
+  if (!top.length) return;
+  const ads = await adSignal(top);
+  record = await db.update('analyses', id, (old) => ({ ...old, channelId: id, ads: ads.checked || !old?.ads ? ads : old.ads }));
+  if (alive()) main.querySelector('.money')?.dispatchEvent(new CustomEvent('ads', { detail: record }));
+}
+
+// ---------- Ganhos ----------
+const STATUS = {
+  provavel: ['Provavelmente sim', 'on'],
+  talvez: ['Não dá para saber', ''],
+  nao: ['Provavelmente não', 'muted'],
+};
+const MARKS = { true: ['✓', 'Sim'], false: ['✕', 'Não'], null: ['?', 'Sem resposta'] };
+
+function moneySection({ channel, a, record, s, change }) {
+  const box = h('section', { class: 'money' });
+  function fill(rec) {
+    const audience = rec.money?.audience || rec.ai?.ganhos?.pais || guessAudience(channel, a.rows);
+    const niche = rec.money?.niche || rec.ai?.ganhos?.nicho || 'any';
+    const e = estimate(channel, a, { audience, niche });
+    const m = monetization(channel, a, rec.ads);
+    const show = (r) => (s.dollar > 0 ? moneyRange(r, 'R$', s.dollar) : moneyRange(r));
+    const views = (k, name) => e.views[k] > 0 && `${fmt(e.views[k])} views de ${name} × US$ ${e.rpm[k].map((x) => x.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })).join(' a ')} por mil`;
+    const meaning = {
+      nao: 'O canal provavelmente não ganhou nada com anúncios até agora. A faixa mostra quanto as views valeriam em um canal já monetizado.',
+      talvez: 'Use a faixa como teto: as views de antes da entrada no programa de parcerias não pagam.',
+      provavel: 'O ganho real deve ficar abaixo da faixa, porque as views de antes da entrada no programa de parcerias não pagam.',
+    }[m.status];
+    const late = Date.now() >= RULES.shortsMonthlyFrom;
+    const dollar = h('input', { type: 'number', min: 0, step: 0.01, inputmode: 'decimal', value: s.dollar || '', placeholder: 'ex.: 5,50', onchange: async () => { s.dollar = Math.max(0, Number(dollar.value) || 0); await db.saveSettings({ dollar: s.dollar }); fill(rec); } });
+    const opened = box.querySelector('details')?.open;
+    box.replaceChildren(...[
+      h('h2', {}, 'Ganhos com anúncios (estimativa)'),
+      h('dl', { class: 'facts' }, [
+        ['Monetizado?', h('span', { class: `tag ${STATUS[m.status][1]}` }, STATUS[m.status][0])],
+        [m.status === 'nao' ? 'Se fosse monetizado' : 'Desde o começo, no máximo', show(e.all)], ['Por mês, em média', show(e.month)], ['O vídeo mais visto', show(e.best)],
+      ].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
+      h('p', { class: 'prose' }, meaning),
+      h('ul', { class: 'checks prose' }, m.reasons.map((r) => h('li', {}, h('span', { class: `mark m-${r.ok}`, role: 'img', 'aria-label': MARKS[r.ok][1] }, MARKS[r.ok][0]), h('span', {}, r.text)))),
+      m.shortsLater && h('p', { class: 'small prose' }, late ? 'Desde 1º de fevereiro de 2027, Shorts só pagam no mês em que o canal tem 10 milhões de views em Shorts nos últimos 90 dias. Este canal está abaixo disso.'
+        : 'A partir de 1º de fevereiro de 2027, Shorts só vão pagar no mês em que o canal tiver 10 milhões de views em Shorts nos últimos 90 dias. Este canal está abaixo disso.'),
+      h('details', { open: opened }, h('summary', {}, 'Ver a conta e ajustar'),
+        h('div', { class: 'stack', style: 'padding-top:12px' },
+          h('p', { class: 'small' }, [views('long', 'vídeos longos'), views('short', 'Shorts')].filter(Boolean).join(' + '), '.'),
+          rec.ai?.ganhos?.motivo && h('p', { class: 'small muted' }, `Segundo a IA: ${rec.ai.ganhos.motivo}`),
+          h('div', { class: 'filters' },
+            field('Onde está o público', select(Object.entries(AUDIENCES).map(([k, x]) => [k, x.label]), audience, { onchange: async (ev) => fill(await change({ audience: ev.target.value })) })),
+            field('Quanto o nicho paga', select(Object.entries(NICHE_VALUES), niche, { onchange: async (ev) => fill(await change({ niche: ev.target.value })) })),
+            field('1 dólar em reais (opcional)', dollar)),
+          h('p', { class: 'small muted prose' }, 'O YouTube não divulga quanto cada canal ganha. Os valores por mil views vêm de guias públicos de 2026, que divergem bastante, por isso a faixa é larga. A conta não inclui patrocínio, afiliados, produtos nem membros do canal.'))),
+    ].filter(Boolean));
+  }
+  box.addEventListener('ads', (ev) => fill(ev.detail));
+  fill(record);
+  return box;
 }
 
 function chart(channel, a) {

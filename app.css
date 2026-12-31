@@ -178,6 +178,16 @@ main.wide { max-width: 1760px; padding-top: 14px; gap: 10px; }
 .tile .line { gap: 6px; }
 .tile .when { overflow: hidden; text-overflow: ellipsis; }
 
+/* Ganhos */
+.money .tag { font-size: inherit; }
+.money summary { cursor: pointer; font-weight: 600; }
+.checks { list-style: none; padding: 0; display: grid; gap: 6px; }
+.checks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); }
+.checks .mark { font-weight: 700; }
+.m-true { color: var(--viral); }
+.m-false { color: var(--danger); }
+.m-null { color: var(--muted); }
+
 /* Guia */
 .summary { grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px 24px; }
 .summary .stack { gap: 8px; }

@@ -1,4 +1,5 @@
 import { isShort } from './metrics.js';
+import { AUDIENCES } from './money.js';
 
 export const CATEGORIES = ['tema', 'titulo', 'thumbnail', 'gancho', 'formato', 'duracao', 'momento', 'frequencia', 'emocao', 'publico', 'outro'];
 
@@ -53,6 +54,7 @@ export function channelPrompt(channel, analysis, comments = []) {
     viral_vs_normal: 'o que muda entre os virais e os normais',
     publico: 'quem assiste e o que sente, com base nos comentários',
     replicabilidade: { nota: '0 a 10', motivo: '' },
+    ganhos: { valor_do_nicho: 'baixo|medio|alto (quanto os anunciantes costumam pagar por este assunto)', pais_do_publico: 'BR|PT|US|GB|MX|ES|VARIOS', motivo: 'o que indica isso nos dados' },
     ideias: [{ titulo: '', thumbnail: '', gancho: 'primeiros 5 segundos', porque: '' }],
     riscos: ['direitos autorais, conteúdo reutilizado, saturação etc.'],
     incertezas: ['o que não dá para saber com estes dados'],
@@ -64,7 +66,7 @@ Se houver uma imagem anexada, ela mostra as miniaturas: V1, V2… são os virais
 ${RULES}
 ${JSON.stringify(shape, null, 1)}
 
-Dê de 3 a 7 fatores, do mais para o menos importante, e 5 ideias originais que usem o mesmo mecanismo sem copiar os vídeos.
+Dê de 3 a 7 fatores, do mais para o menos importante, e 5 ideias originais que usem o mesmo mecanismo sem copiar os vídeos. Em "ganhos", não calcule dinheiro: só classifique o nicho e o público, que o plugin faz a conta.
 
 DADOS
 ${JSON.stringify(data)}`;
@@ -182,6 +184,13 @@ const objects = (v, keys, need) => list(v)
   .filter((o) => o[need]);
 const scale = (v, max) => { const n = parseFloat(v); return Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : null; };
 
+const plain = (v) => str(v).trim().normalize('NFD').replace(/\p{M}/gu, '');
+function parseGains(g) {
+  const niche = plain(g?.valor_do_nicho).toLowerCase();
+  const country = plain(g?.pais_do_publico).toUpperCase();
+  return { nicho: ['baixo', 'medio', 'alto'].includes(niche) ? niche : '', pais: Object.hasOwn(AUDIENCES, country) ? country : '', motivo: str(g?.motivo) };
+}
+
 export function parseChannelAi(text, channelId) {
   const j = extractJson(text);
   if (j.tipo === 'viralcheck.formula.v1') throw new Error('Este JSON é da Fórmula geral. Importe-o na tela Guia.');
@@ -198,6 +207,7 @@ export function parseChannelAi(text, channelId) {
     resumo: str(j.resumo), nicho: str(j.nicho), formato: str(j.formato), fatores,
     modelo_de_titulo: str(j.modelo_de_titulo), viral_vs_normal: str(j.viral_vs_normal), publico: str(j.publico),
     replicabilidade: { nota: scale(j.replicabilidade?.nota, 10), motivo: str(j.replicabilidade?.motivo) },
+    ganhos: parseGains(j.ganhos),
     ideias: objects(j.ideias, ['titulo', 'thumbnail', 'gancho', 'porque'], 'titulo'),
     riscos: strings(j.riscos), incertezas: strings(j.incertezas),
   };
